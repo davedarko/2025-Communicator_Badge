@@ -5,7 +5,7 @@ from ui import styles
 SCREEN_WIDTH = const(428)
 SCREEN_HEIGHT = const(142)
 MENU_HEIGHT = const(20)
-INFOBAR_HEIGHT = const(14)
+INFOBAR_HEIGHT = const(16)
 
 
 class PageButBetter:
@@ -47,6 +47,7 @@ class PageButBetter:
         self.infobar_right.add_style(styles.infobar_style, 0)
         self.infobar_right.align(lvgl.ALIGN.TOP_RIGHT, -10, 0)
         self.infobar_right.set_text(infobar_content[1])
+        styles.add_rule(self.infobar, lvgl.ALIGN.BOTTOM_MID)
 
     def create_content(self):
         self.content = lvgl.obj(self.flex_container)
@@ -85,15 +86,18 @@ class PageButBetter:
             row.set_style_pad_all(0, 0)
             row.set_style_border_width(0, 0)
 
+            # One column for every message. HH:MM is at most ~35px,
+            # so 40 leaves a few pixels and pulls the text in by about four characters.
+            text_x = 40
             left_lbl = lvgl.label(row)
-            left_lbl.set_width(self.left_width)
+            left_lbl.set_width(text_x)
             left_lbl.set_text(str(message[0]))
             left_lbl.align(lvgl.ALIGN.TOP_LEFT, 0, 0)
 
             right_lbl = lvgl.label(row)
-            right_lbl.set_width(self.scr.get_x2() - self.left_width - self.left_pad)
+            right_lbl.set_width(self.scr.get_x2() - text_x - self.left_pad)
             right_lbl.set_text(str(message[1]))
-            right_lbl.align(lvgl.ALIGN.TOP_LEFT, self.left_width, 0)
+            right_lbl.align(lvgl.ALIGN.TOP_LEFT, text_x, 0)
 
             if len(message) > 2:
                 status_text, status_bg, status_fg = message[2]
@@ -135,8 +139,8 @@ class PageButBetter:
         self.text_box.set_style_pad_all(5, 0)
         self.text_box.set_text(default_text)
         self.text_box.set_one_line(one_line)
-        cursor_style = lvgl.style_t()
-        self.text_box.set_style_border_color(styles.lcd_color_fg, lvgl.PART.CURSOR | lvgl.STATE.FOCUSED)
+        self.text_box.set_style_border_color(styles.line_color, 0)
+        self.text_box.set_style_border_color(styles.line_color, lvgl.PART.CURSOR | lvgl.STATE.FOCUSED)
         self.text_box.add_state(lvgl.STATE.FOCUSED)
 
         self.tb_char_limit = char_limit
@@ -181,6 +185,7 @@ class PageButBetter:
             btn_label.set_text(menubar_labels[i])
         self.menubar.update_layout()
         self._align_menubar_buttons()
+        styles.add_rule(self.menubar, lvgl.ALIGN.TOP_MID)
         self.menubar.align(lvgl.ALIGN.BOTTOM_MID, 0, 0)
 
     def _align_menubar_buttons(self):

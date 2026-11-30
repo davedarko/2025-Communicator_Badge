@@ -5,7 +5,7 @@ from ui import styles
 SCREEN_WIDTH = const(428)
 SCREEN_HEIGHT = const(142)
 MENU_HEIGHT = const(20)
-INFOBAR_HEIGHT = const(14)
+INFOBAR_HEIGHT = const(16)
 
 
 class Page:
@@ -47,6 +47,7 @@ class Page:
         self.infobar_right.add_style(styles.infobar_style, 0)
         self.infobar_right.align(lvgl.ALIGN.TOP_RIGHT, -10, 0)
         self.infobar_right.set_text(infobar_content[1])
+        styles.add_rule(self.infobar, lvgl.ALIGN.BOTTOM_MID)
 
     def create_content(self):
         self.content = lvgl.obj(self.flex_container)
@@ -69,10 +70,11 @@ class Page:
         self.message_rows.set_width(lvgl.pct(100))
         self.message_rows.set_height(lvgl.pct(100))
 
-        ## Set up two columns: sender, message
+        ## Time column, then name and text just past it.
+        text_x = left_width // 2 + 10
         self.message_rows.set_column_count(2)
-        self.message_rows.set_column_width(0, left_width)
-        self.message_rows.set_column_width(1, self.scr.get_x2() - left_width - left_pad)
+        self.message_rows.set_column_width(0, text_x)
+        self.message_rows.set_column_width(1, self.scr.get_x2() - text_x - left_pad)
         self.selected_row = None
  
     def populate_message_rows(self, messages):  ## Populate
@@ -107,8 +109,8 @@ class Page:
         self.text_box.set_style_pad_all(5, 0)
         self.text_box.set_text(default_text)
         self.text_box.set_one_line(one_line)
-        cursor_style = lvgl.style_t()
-        self.text_box.set_style_border_color(styles.lcd_color_fg, lvgl.PART.CURSOR | lvgl.STATE.FOCUSED)
+        self.text_box.set_style_border_color(styles.line_color, 0)
+        self.text_box.set_style_border_color(styles.line_color, lvgl.PART.CURSOR | lvgl.STATE.FOCUSED)
         self.text_box.add_state(lvgl.STATE.FOCUSED)
 
         self.tb_char_limit = char_limit
@@ -153,6 +155,7 @@ class Page:
             btn_label.set_text(menubar_labels[i])
         self.menubar.update_layout()
         self._align_menubar_buttons()
+        styles.add_rule(self.menubar, lvgl.ALIGN.TOP_MID)
         self.menubar.align(lvgl.ALIGN.BOTTOM_MID, 0, 0)
 
     def _align_menubar_buttons(self):

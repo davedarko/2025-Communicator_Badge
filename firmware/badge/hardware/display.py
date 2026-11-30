@@ -11,6 +11,7 @@ class Display:
     def __init__(self):
         # NV3007 TFT LCD 2.79"
         self._screen = lvgl_setup.lcd_init()
+        styles.load_text_fonts()
         self.backlight = board.LCD_BACKLIGHT
         self.backlight.duty(500)  ## PWM: 0-1023
 
@@ -19,7 +20,7 @@ class Display:
         self.max_height = 142
         self.CHAR_HEIGHT = 12
         self.CHAR_WIDTH = 12
-        self.screen.set_style_bg_color(styles.hackaday_grey, 0)
+        self.screen.set_style_bg_color(styles.lcd_color_bg, 0)
         print("Display initialized")
 
     @property
@@ -32,7 +33,7 @@ class Display:
         label = lvgl.label(self.screen)
         label.set_text(text)
         label.set_style_text_color(color, 0)
-        label.set_style_text_font(lvgl.font_montserrat_16, 0)
+        label.set_style_text_font(styles.font_16, 0)
         label.set_style_bg_color(styles.hackaday_grey, 0)
         label.set_style_text_color(color, 0)
         label.align(lvgl.ALIGN.BOTTOM_LEFT, int(y), 0)

@@ -9,6 +9,7 @@ from hardware.display import Display
 from hardware.keyboard import Keyboard
 from net.lora import LoraRadio
 from net.crypto import Crypto
+from ui import styles
 
 badge_obj = None  # Singleton reference for use in the python shell for debugging
 
@@ -72,13 +73,24 @@ class Badge:
         self._setup_default_config_value("nametag", "Your Name Here!")
         self._setup_default_config_value("nametag_show_image", b'false')
         self._setup_default_config_value("nametag_image", b'images/headshots/wrencher.png')
-        self._setup_default_int("radio_tx_power", b'9')
-        self._setup_default_float("radio_frequency", b'869.525')
-        self._setup_default_float("radio_bandwidth", b'250.0')
-        self._setup_default_int("radio_spreading_factor", b'7')
-        self._setup_default_int("radio_coding_rate", b'5')
+        # MeshCore EU/UK Narrow (Berlin / EU default since late 2025)
+        self._setup_default_int("radio_tx_power", b'22')
+        self._setup_default_float("radio_frequency", b'869.618')
+        self._setup_default_float("radio_bandwidth", b'62.5')
+        self._setup_default_int("radio_spreading_factor", b'8')
+        self._setup_default_int("radio_coding_rate", b'8')
+        self._migrate_radio_to_eu_uk_narrow()
         self._setup_default_int("chat_ttl", b'3')
         self._setup_default_int("send_cooldown_ms", b'1')
+        # "black" (red rules, white type) or "green" (original LCD).
+        self._setup_default_config_value("theme_color", b"black")
+        self._apply_theme()
+
+    def _apply_theme(self):
+        name = self.config.get("theme_color") or b"black"
+        if isinstance(name, bytes):
+            name = name.decode()
+        styles.apply_theme(str(name).strip() or styles.DEFAULT_THEME)
 
     def _setup_default_config_value(self, key, default_value):
         if key not in self.config.db.keys():
@@ -106,6 +118,25 @@ class Badge:
         except ValueError:
             print("Key {} has invalid float {}, reverting to default {}.".format(key, val, default_value))
             self.config.set(key, default_value)
+
+    def _migrate_radio_to_eu_uk_narrow(self):
+        """Replace the old EU-meshcore radio block (869.525 / BW250 / SF7 / CR5).
+
+        Stored keys are not overwritten by _setup_default_*, so a one-shot
+        migration is required for badges that already booted once.
+        """
+        freq = self.config.get("radio_frequency")
+        if isinstance(freq, bytes):
+            freq = freq.decode()
+        if freq != "869.525":
+            return
+        print("Migrating radio config to MeshCore EU/UK Narrow (869.618 MHz, BW 62.5, SF8, CR8).")
+        self.config.set("radio_frequency", b"869.618")
+        self.config.set("radio_bandwidth", b"62.5")
+        self.config.set("radio_spreading_factor", b"8")
+        self.config.set("radio_coding_rate", b"8")
+        self.config.set("radio_tx_power", b"22")
+        self.config.flush()
 
     def get_int(self, key):
         val = self.config.get(key)

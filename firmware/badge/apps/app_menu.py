@@ -27,6 +27,9 @@ class AppMenu(BaseApp):
         if not self.main:  # For secondary menu
             self.name_list.append("Home")
         self.page = None
+        self.battery_label = None
+        self._gauge = None
+        self._battery_ticks = 0
 
     def add_logo(self, logo_filename):
         self.logo = graphics.create_image(logo_filename, self.page.content)
@@ -36,8 +39,30 @@ class AppMenu(BaseApp):
     def add_message(self, message):
         self.welcome = lvgl.label(self.page.content)
         self.welcome.align(lvgl.ALIGN.TOP_LEFT, 120, 20)
-        self.welcome.set_style_text_font(lvgl.font_montserrat_16, 0)
+        self.welcome.set_style_text_font(styles.font_16, 0)
+        self.welcome.set_style_text_color(styles.lcd_color_fg, 0)
         self.welcome.set_text(message)
+
+    def _battery_text(self):
+        try:
+            if self._gauge is None:
+                from apps.battery import max1704x
+                self._gauge = max1704x(self.badge.keyboard.mux.i2c)
+            return "{:.2f} V   {:.0f}%".format(
+                self._gauge.getVCell(), self._gauge.getSoc()
+            )
+        except Exception as exc:
+            print("Battery read failed:", exc)
+            self._gauge = None
+            return "Battery --"
+
+    def add_battery(self):
+        self.battery_label = lvgl.label(self.page.content)
+        self.battery_label.align(lvgl.ALIGN.TOP_LEFT, 120, 62)
+        self.battery_label.set_style_text_font(styles.font_16, 0)
+        self.battery_label.set_style_text_color(styles.lcd_color_fg, 0)
+        self.battery_label.set_text(self._battery_text())
+        self._battery_ticks = 0
 
     def switch_to_foreground(self):
         super().switch_to_foreground()
@@ -49,15 +74,23 @@ class AppMenu(BaseApp):
         self.add_logo("images/logos/" + str(random.randrange(1, 102)) + ".png")
 
         # Header message
-        self.add_message("2026 Hackaday Europe\nLecco, IT")
+        self.add_message("Communicator Badge\n@davedarko")
+        if self.main:
+            self.add_battery()
         self.page.create_menubar(self.name_list)
         self.page.replace_screen()
 
     def switch_to_background(self):
         self.page = None
+        self.battery_label = None
         return super().switch_to_background()
 
     def run_foreground(self):
+        if self.main and self.battery_label is not None:
+            self._battery_ticks += 1
+            if self._battery_ticks >= 50:
+                self._battery_ticks = 0
+                self.battery_label.set_text(self._battery_text())
         app_to_run = None
         if self.badge.keyboard.f1():
             app_to_run = self.apps[0]

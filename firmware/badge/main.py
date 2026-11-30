@@ -41,7 +41,14 @@ async def main():
     for app in backgrounded_apps:
         app.start()
     main_menu.start()
-    main_menu.switch_to_foreground()
+    # Open MeshCore on boot. Home (F5) leaves it and the main menu returns.
+    meshcore = next(
+        (app for app in user_app_manager.apps if app.name == "MeshCore"), None
+    )
+    if meshcore:
+        meshcore.switch_to_foreground()
+    else:
+        main_menu.switch_to_foreground()
 
     # To capture all network packets for debugging, set to True
     capture_all_packets(False)

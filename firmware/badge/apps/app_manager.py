@@ -4,6 +4,7 @@ import lvgl
 import os
 import sys
 from ui import graphics
+from ui import styles
 from ui.page import Page
 from apps.base_app import BaseApp
 
@@ -113,7 +114,8 @@ class AppManager(BaseApp):
     def add_message(self, message):
         self.welcome = lvgl.label(self.page.content)
         self.welcome.align(lvgl.ALIGN.TOP_LEFT, 120, 20)
-        self.welcome.set_style_text_font(lvgl.font_montserrat_16, 0)
+        self.welcome.set_style_text_font(styles.font_16, 0)
+        self.welcome.set_style_text_color(styles.lcd_color_fg, 0)
         self.welcome.set_text(message)
 
     def switch_to_foreground(self):
@@ -126,7 +128,7 @@ class AppManager(BaseApp):
         self.add_logo("images/logos/" + str(random.randrange(1, 102)) + ".png")
 
         # Header message
-        self.add_message("2026 Hackaday Europe\nLecco, IT")
+        self.add_message("Communicator Badge\n@davedarko")
         self.page.create_menubar(self.name_list)
         self.page.replace_screen()
 

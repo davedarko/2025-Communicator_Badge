@@ -38,22 +38,22 @@ class Talk(Page):
         self.speaker_line = lvgl.label(line_one)
         self.speaker_line.align(lvgl.ALIGN.TOP_LEFT, 0, 0)
         self.speaker_line.set_text(talk_dict["speaker"])
-        self.speaker_line.set_style_text_font(lvgl.font_montserrat_14, 0)
+        self.speaker_line.set_style_text_font(styles.font_14, 0)
 
         self.time_line = lvgl.label(line_one)
         self.time_line.align(lvgl.ALIGN.TOP_RIGHT, 0, 0)
         self.time_line.set_text(talk_dict["time"])
-        self.time_line.set_style_text_font(lvgl.font_montserrat_14, 0)
+        self.time_line.set_style_text_font(styles.font_14, 0)
 
         self.title_line = lvgl.label(line_two)
         self.title_line.align(lvgl.ALIGN.TOP_LEFT, 0, 0)
         self.title_line.set_text(talk_dict["title"])
-        self.title_line.set_style_text_font(lvgl.font_montserrat_14, 0)
+        self.title_line.set_style_text_font(styles.font_14, 0)
 
         #self.stage_line = lvgl.label(line_two)
         #self.stage_line.align(lvgl.ALIGN.TOP_RIGHT, 0, 0)
         #self.stage_line.set_text(talk_dict["stage"])
-        #self.stage_line.set_style_text_font(lvgl.font_montserrat_14, 0)
+        #self.stage_line.set_style_text_font(styles.font_14, 0)
 
         self.abstract_ta = lvgl.textarea(self.content)
         self.abstract_ta.align_to(line_two, lvgl.ALIGN.OUT_BOTTOM_MID, -30, 0)
@@ -61,7 +61,7 @@ class Talk(Page):
         self.abstract_ta.set_style_text_color(styles.lcd_color_fg, 0)
         self.abstract_ta.set_scrollbar_mode(0)
         self.abstract_ta.set_style_border_width(0,0)
-        self.abstract_ta.set_style_text_font(lvgl.font_montserrat_12, 0)
+        self.abstract_ta.set_style_text_font(styles.font_12, 0)
         self.abstract_ta.set_size(300,80)
         self.abstract_ta.set_text(talk_dict["abstract"])
 

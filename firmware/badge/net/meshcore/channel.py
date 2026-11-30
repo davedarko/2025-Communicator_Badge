@@ -112,6 +112,10 @@ class ChannelRegistry:
 # Default channels seeded into persistent storage on first run.
 DEFAULT_CHANNELS = [
     Channel.public(),
+    Channel.from_name("#berlin"),
+    Channel.from_name("#berlinmesh"),
+    Channel.from_name("#mc-treffen"),
+    Channel.from_name("#meshcore"),
     Channel.from_name("#test"),
     Channel.from_name("#hackaday"),
 ]
