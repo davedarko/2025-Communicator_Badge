@@ -164,11 +164,9 @@ class max1704x:
         self.__writeRegister(REGISTER_COMMAND, binascii.unhexlify('0054'))
 
     def getVCell(self):
-        """
-        Gets the remaining volts in the cell.
-        """
+        """LiPo cell voltage from VCELL. MAX17043 LSB is 1.25 mV, not 1 mV."""
         buf = self.__readRegister(REGISTER_VCELL)
-        return (buf[0] << 4 | buf[1] >> 4) / 1000.0
+        return (buf[0] << 4 | buf[1] >> 4) * 0.00125
 
     def getSoc(self):
         """
