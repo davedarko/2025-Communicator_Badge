@@ -61,11 +61,30 @@ MODE_CONTACTS_ALL = 7
 MODE_CONTACT_DETAILS = 8
 MODE_DM_CHAT = 9
 MODE_ANALYSER = 10
+MODE_SETTINGS = 11
+
+# MeshCore EU/UK Narrow, used as the Berlin default and the settings preset.
+RADIO_PRESET_NARROW = {
+    "radio_frequency": "869.618",
+    "radio_bandwidth": "62.5",
+    "radio_spreading_factor": "8",
+    "radio_coding_rate": "8",
+    "radio_tx_power": "22",
+}
+
+RADIO_SETTING_FIELDS = (
+    ("radio_frequency", "Frequency MHz"),
+    ("radio_bandwidth", "Bandwidth kHz"),
+    ("radio_spreading_factor", "Spreading Factor"),
+    ("radio_coding_rate", "Coding Rate"),
+    ("radio_tx_power", "TX Power dBm"),
+)
 
 MAIN_MENU_ITEMS = (
     (MODE_CHANNELS, "Channels"),
     (MODE_DM, "Direct messages"),
     (MODE_ADVERT, "Advert"),
+    (MODE_SETTINGS, "Radio settings"),
     (MODE_ANALYSER, "Packet analyser"),
 )
 
@@ -152,6 +171,12 @@ class MeshcoreApp(BaseApp):
         self.identity = None
         # Info about the most recently sent advert, for display.
         self.last_advert = None
+        # Radio settings draft and editor state (MeshCore Settings screen).
+        self._radio_draft = dict(RADIO_PRESET_NARROW)
+        self._settings_sel = 0
+        self._settings_labels = []
+        self._settings_edit = False
+        self._settings_edit_key = None
         self._menu_sel = 0
         self._menu_labels = []
         # Some singletons
@@ -470,6 +495,7 @@ class MeshcoreApp(BaseApp):
             self.badge.keyboard.f4()
             and self.mode != MODE_MENU
             and not self.compose_active
+            and not self._settings_edit
         ):
             self._set_mode(MODE_MENU)
 
@@ -496,6 +522,8 @@ class MeshcoreApp(BaseApp):
             self._run_advert()
         elif self.mode == MODE_ANALYSER:
             self._run_analyser()
+        elif self.mode == MODE_SETTINGS:
+            self._run_settings()
 
     def run_background(self):
         # Keep flooding a DM that is still waiting on its ACK after the user
@@ -532,6 +560,11 @@ class MeshcoreApp(BaseApp):
             self._build_advert()
         elif mode == MODE_ANALYSER:
             self._build_analyser()
+        elif mode == MODE_SETTINGS:
+            self._settings_edit = False
+            self._settings_edit_key = None
+            self._load_radio_draft()
+            self._build_settings()
 
     def _content_label(self, text):
         """Create a left-aligned multiline label inside the current page content."""
@@ -1404,6 +1437,149 @@ class MeshcoreApp(BaseApp):
         }
         print("[MeshCore] Advert ({}) {}B: {}".format(label, len(packet), hexstr))
         self._build_advert()
+
+    # ------------------------------------------------------------------
+    # Radio settings
+    # ------------------------------------------------------------------
+    def _load_radio_draft(self):
+        """Fill the settings draft from the live radio, falling back to config."""
+        radio = getattr(self.badge, "lora", None)
+        draft = dict(RADIO_PRESET_NARROW)
+        mapping = (
+            ("radio_frequency", "frequency", "{}"),
+            ("radio_bandwidth", "bandwidth", "{}"),
+            ("radio_spreading_factor", "spreading_factor", "{}"),
+            ("radio_coding_rate", "coding_rate", "{}"),
+            ("radio_tx_power", "tx_power", "{}"),
+        )
+        for key, attr, fmt in mapping:
+            val = None
+            if radio is not None:
+                val = getattr(radio, attr, None)
+            if val is None:
+                stored = self.badge.config.get(key)
+                if stored is not None:
+                    val = stored.decode() if isinstance(stored, (bytes, bytearray)) else stored
+            if val is not None:
+                draft[key] = fmt.format(val)
+        self._radio_draft = draft
+        if self._settings_sel >= len(RADIO_SETTING_FIELDS):
+            self._settings_sel = 0
+
+    def _settings_rows(self):
+        rows = []
+        for key, label in RADIO_SETTING_FIELDS:
+            rows.append("{}: {}".format(label, self._radio_draft[key]))
+        return rows
+
+    def _build_settings(self):
+        self.page = PageButBetter()
+        self.page.create_infobar(["Radio Settings", "EU/UK Narrow"])
+        self.page.create_content()
+        self._settings_labels = []
+        self._draw_settings_list()
+        self.page.create_menubar(["Edit", "Apply", "Preset", "Menu", "Home"])
+        self.page.replace_screen()
+
+    def _draw_settings_list(self):
+        for label in self._settings_labels:
+            label.delete()
+        self._settings_labels = self._render_list(
+            self._settings_rows(), self._settings_sel, "(no settings)"
+        )
+
+    def _parse_radio_draft(self):
+        try:
+            freq = float(self._radio_draft["radio_frequency"])
+            bw = float(self._radio_draft["radio_bandwidth"])
+            sf = int(float(self._radio_draft["radio_spreading_factor"]))
+            cr = int(float(self._radio_draft["radio_coding_rate"]))
+            pwr = int(float(self._radio_draft["radio_tx_power"]))
+        except ValueError:
+            return None, "invalid number"
+        if not (150.0 <= freq <= 960.0):
+            return None, "freq 150-960"
+        if not (0 < bw < 510):
+            return None, "bw 1-510 kHz"
+        if not (5 <= sf <= 12):
+            return None, "SF 5-12"
+        if not (5 <= cr <= 8):
+            return None, "CR 5-8"
+        if not (-9 <= pwr <= 22):
+            return None, "pwr -9..22"
+        return (freq, bw, sf, cr, pwr), None
+
+    def _apply_radio_draft(self):
+        parsed, err = self._parse_radio_draft()
+        if err:
+            self.page.infobar_right.set_text(err)
+            return False
+        freq, bw, sf, cr, pwr = parsed
+        self.badge.config.set("radio_frequency", str(freq).encode())
+        self.badge.config.set("radio_bandwidth", str(bw).encode())
+        self.badge.config.set("radio_spreading_factor", str(sf).encode())
+        self.badge.config.set("radio_coding_rate", str(cr).encode())
+        self.badge.config.set("radio_tx_power", str(pwr).encode())
+        self.badge.config.flush()
+        ok = self.badge.lora.apply_config(freq, bw, sf, cr, pwr)
+        if ok:
+            self.page.infobar_right.set_text("applied")
+        else:
+            self.page.infobar_right.set_text("apply failed")
+        return ok
+
+    def _start_setting_edit(self):
+        key, label = RADIO_SETTING_FIELDS[self._settings_sel]
+        self._settings_edit = True
+        self._settings_edit_key = key
+        self.page = PageButBetter()
+        self.page.create_infobar([label, "F1=OK  ESC=cancel"])
+        self.page.create_content()
+        self.page.create_text_box(
+            default_text=str(self._radio_draft[key]),
+            one_line=True,
+            char_limit=12,
+        )
+        self.page.create_menubar(["OK", "", "", "Menu", "Home"])
+        self.page.replace_screen()
+
+    def _run_settings(self):
+        if self._settings_edit:
+            key, text = self.page.text_box_type(self.badge.keyboard)
+            if self.badge.keyboard.escape_pressed:
+                self.page.close_text_box()
+                self._settings_edit = False
+                self._settings_edit_key = None
+                self._build_settings()
+                return
+            if self.badge.keyboard.f1() or key == self.badge.keyboard.ENTER:
+                value = self.page.close_text_box()
+                if value:
+                    self._radio_draft[self._settings_edit_key] = value
+                self._settings_edit = False
+                self._settings_edit_key = None
+                self._build_settings()
+                self.page.infobar_right.set_text("F2 to apply")
+            return
+
+        key = self.badge.keyboard.read_key()
+        n = len(RADIO_SETTING_FIELDS)
+        if key == self.badge.keyboard.UP:
+            self._settings_sel = max(0, self._settings_sel - 1)
+            self._draw_settings_list()
+        elif key == self.badge.keyboard.DOWN:
+            self._settings_sel = min(n - 1, self._settings_sel + 1)
+            self._draw_settings_list()
+
+        if self.badge.keyboard.f1():
+            self._start_setting_edit()
+        elif self.badge.keyboard.f2():
+            self._apply_radio_draft()
+        elif self.badge.keyboard.f3():
+            self._radio_draft = dict(RADIO_PRESET_NARROW)
+            self._draw_settings_list()
+            self._apply_radio_draft()
+            self.page.infobar_right.set_text("preset applied")
 
     # ------------------------------------------------------------------
     # Packet Analyser
